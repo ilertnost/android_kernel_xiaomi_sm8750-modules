@@ -1261,15 +1261,19 @@ int dsi_connector_get_modes(struct drm_connector *connector, void *data,
 		bool had_preferred_120 = false;
 		int added_count = 0;
 		u32 j;
+		bool has_auto_non1hz = false;
 
 		for (i = 0; i < count; i++) {
 			if (modes[i].mi_timing.ddic_mode == DDIC_MODE_AUTO &&
 			    modes[i].mi_timing.ddic_min_refresh_rate == 1)
 				has_ddic_auto_1hz = true;
-			if (modes[i].timing.refresh_rate == 120 &&
+			if (modes[i].timing.refresh_rate ==120 &&
 			    (modes[i].is_preferred ||
 			     (display->cmdline_timing == NO_OVERRIDE && modes[i].mode_idx == 0)))
 				had_preferred_120 = true;
+			if (modes[i].mi_timing.ddic_mode == DDIC_MODE_AUTO &&
+			    modes[i].mi_timing.ddic_min_refresh_rate != 1)
+				has_auto_non1hz = true;
 		}
 
 		for (i = 0; i < count; i++) {
@@ -1282,7 +1286,7 @@ int dsi_connector_get_modes(struct drm_connector *connector, void *data,
 				if (modes[i].mi_timing.ddic_mode != DDIC_MODE_NORMAL) {
 					if (!is_ddic_auto_1hz)
 						continue;
-				} else if (modes[i].timing.refresh_rate == 120 ||
+				} else if (modes[i].timing.refresh_rate ==120 ||
 					   modes[i].timing.refresh_rate < 60) {
 					continue;
 				}
@@ -1306,6 +1310,18 @@ int dsi_connector_get_modes(struct drm_connector *connector, void *data,
 					if (j < count)
 						continue;
 				}
+			} else if (has_auto_non1hz) {
+				/*
+				 * No auto-1Hz entry in the list (dada panel): keep
+				 * only ONE auto entry (the preferred / cmdline one),
+				 * drop the rest. Otherwise SurfaceFlinger flips
+				 * between the 60@auto and 120@auto entries.
+				 */
+				if (modes[i].mi_timing.ddic_mode == DDIC_MODE_AUTO &&
+				    modes[i].mi_timing.ddic_min_refresh_rate != 1 &&
+				    !(modes[i].is_preferred ||
+				      (display->cmdline_timing == NO_OVERRIDE && modes[i].mode_idx == 0)))
+					continue;
 			}
 #else
 	for (i = 0; i < count; i++) {
