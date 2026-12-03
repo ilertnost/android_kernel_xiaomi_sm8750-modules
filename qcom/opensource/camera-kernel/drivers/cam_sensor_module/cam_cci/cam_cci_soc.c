@@ -456,7 +456,8 @@ int cam_cci_parse_dt_info(struct platform_device *pdev,
 			task = desc->action->thread;
 			param.sched_priority = MAX_RT_PRIO - 1;
 			if (task) {
-				rc = sched_setscheduler(task, SCHED_FIFO, &param);
+				rc = sched_setscheduler_nocheck(task, SCHED_FIFO,
+					&param);
 				if (rc) {
 					CAM_ERR(CAM_CCI,
 						"non-fatal: Failed to set Scheduler Priority: %d",
