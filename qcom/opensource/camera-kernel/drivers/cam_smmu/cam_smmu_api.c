@@ -2863,6 +2863,20 @@ err_out:
 }
 
 
+/*
+ * Allocate shared region IOVAs for every client of a multi-client context
+ * bank from the bank's first shared region, as the stock dada kernel does.
+ * The per-client region info (firmware, HFI, device and the shared window
+ * reported to each ICP) is still taken from the client's own nested regions.
+ * With the CICP.FW.8.0-00002 ICP firmware, mapping ICP1 (OFE) buffers into
+ * the second shared region hangs the camera NoC during video streaming, and
+ * the PMIC then resets the SoC through PS_HOLD.
+ */
+static inline int cam_smmu_get_shared_pool_client_idx(int idx)
+{
+	return GET_SMMU_MULTI_CLIENT_IDX(iommu_cb_set.cb_info[idx].handle);
+}
+
 static int cam_smmu_map_buffer_and_add_to_list(int handle, int ion_fd,
 	bool dis_delayed_unmap, enum dma_data_direction dma_dir,
 	dma_addr_t *paddr_ptr, size_t *len_ptr,
@@ -2870,7 +2884,7 @@ static int cam_smmu_map_buffer_and_add_to_list(int handle, int ion_fd,
 	struct kref **ref_count)
 {
 	int rc = -1, idx = GET_SMMU_TABLE_IDX(handle);
-	int multi_client_device_idx = GET_SMMU_MULTI_CLIENT_IDX(handle);
+	int multi_client_device_idx = cam_smmu_get_shared_pool_client_idx(idx);
 	struct cam_dma_buff_info *mapping_info = NULL;
 
 	rc = cam_smmu_map_buffer_validate(buf, idx, multi_client_device_idx,
@@ -2905,7 +2919,7 @@ static int cam_smmu_map_kernel_buffer_and_add_to_list(int handle,
 	enum cam_smmu_region_id region_id)
 {
 	int rc = -1, idx = GET_SMMU_TABLE_IDX(handle);
-	int multi_client_device_idx = GET_SMMU_MULTI_CLIENT_IDX(handle);
+	int multi_client_device_idx = cam_smmu_get_shared_pool_client_idx(idx);
 	struct cam_dma_buff_info *mapping_info = NULL;
 
 	rc = cam_smmu_map_buffer_validate(buf, idx, multi_client_device_idx,
